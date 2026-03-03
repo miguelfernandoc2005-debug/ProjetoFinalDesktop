@@ -1,4 +1,4 @@
-﻿@model ProjetoFinal.Domain.Entities.Materia
+﻿@model ProjetoFinal.Application.DTOs.MateriaCreateDto
 
 @{
     ViewData["Title"] = "Nova Matéria";
@@ -29,7 +29,7 @@
                 <!-- Nome da Matéria -->
                 <div class="mb-3">
                     <label asp-for="Nome" class="form-label fw-semibold">Nome da Matéria</label>
-                    <input asp-for="Nome" class="form-control rounded-3" />
+                    <input asp-for="Nome" class="form-control rounded-3" maxlength="20" />
                     <span asp-validation-for="Nome" class="text-danger small"></span>
                 </div>
 
@@ -38,7 +38,7 @@
                     <button type="submit" class="btn btn-success">
                         <i class="bi bi-check-circle me-1"></i> Criar
                     </button>
-                    <a asp-action="Index" class="btn btn-outline-secondary ms-2">Cancelar</a>
+                    <a href="javascript:history.back()" class="btn btn-outline-secondary ms-2">Cancelar</a>
                 </div>
 
             </form>

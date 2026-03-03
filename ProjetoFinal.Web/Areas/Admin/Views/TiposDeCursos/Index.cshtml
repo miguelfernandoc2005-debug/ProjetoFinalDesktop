@@ -1,4 +1,4 @@
-﻿@model IEnumerable<ProjetoFinal.Domain.Entities.TipoCurso>
+﻿@model IEnumerable<ProjetoFinal.Application.DTOs.TipoCursoDto>
 
 @{
     ViewData["Title"] = "Tipos de Curso";
@@ -27,7 +27,7 @@
             <thead>
                 <tr>
                     <th>Nome</th>
-                    <th style="width: 120px;">Ações</th>
+                    <th style="width: 180px;">Ações</th>
                 </tr>
             </thead>
 
@@ -38,13 +38,25 @@
                         <td>@tipo.Nome</td>
 
                         <td>
-                            <a asp-area="Admin"
-                               asp-controller="TiposDeCursos"
-                               asp-action="Edit"
+                            <!-- Detalhes -->
+                            <a asp-area="Admin" asp-controller="TiposDeCursos" asp-action="Details"
                                asp-route-id="@tipo.Id"
-                               class="btn btn-sm btn-action-edit"
-                               title="Editar">
+                               class="btn btn-sm btn-action-details me-1" title="Detalhes">
+                                <i class="bi bi-eye"></i>
+                            </a>
+
+                            <!-- Editar -->
+                            <a asp-area="Admin" asp-controller="TiposDeCursos" asp-action="Edit"
+                               asp-route-id="@tipo.Id"
+                               class="btn btn-sm btn-action-edit me-1" title="Editar">
                                 <i class="bi bi-pencil"></i>
+                            </a>
+
+                            <!-- Excluir -->
+                            <a asp-area="Admin" asp-controller="TiposDeCursos" asp-action="Delete"
+                               asp-route-id="@tipo.Id"
+                               class="btn btn-sm btn-action-delete" title="Excluir">
+                                <i class="bi bi-trash"></i>
                             </a>
                         </td>
                     </tr>

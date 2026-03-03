@@ -1,0 +1,55 @@
+@model ProjetoFinal.Application.DTOs.TipoCursoDto
+
+@{
+    ViewData["Title"] = "Excluir Tipo de Curso";
+}
+
+<link href="~/css/EditGlobal.css" rel="stylesheet" />
+
+<!-- Quadrados decorativos grandes -->
+<div class="bg-square big sq1"></div>
+<div class="bg-square big sq2"></div>
+<div class="bg-square big sq3"></div>
+<div class="bg-square mid sq4"></div>
+<div class="bg-square mid sq5"></div>
+
+<div class="form-wrapper">
+
+    <h2 class="mb-4 fw-bold text-center" style="font-family: 'Montserrat', sans-serif;">
+        Confirmar Exclusão
+    </h2>
+
+    <div class="form-card shadow-sm border-0 rounded-4">
+        <div class="card-body p-4">
+
+            <div class="alert alert-danger rounded-4 shadow-sm mb-4">
+                <h4 class="alert-heading fw-bold">Atenção!</h4>
+                <p class="mb-0">
+                    Você está prestes a excluir o tipo de curso: <strong>@Model.Nome</strong>.
+                </p>
+            </div>
+
+            <p class="mb-4 text-muted">
+                Essa ação é irreversível. Certifique-se de que não existem cursos dependentes deste tipo antes de prosseguir.
+            </p>
+
+            <!-- Formulário de exclusão -->
+            <form asp-action="Delete" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="Id" />
+
+                <div class="d-flex justify-content-end gap-2 mt-3">
+                    <button type="submit" class="btn btn-danger px-4">
+                        <i class="bi bi-trash me-1"></i> Sim, Excluir
+                    </button>
+
+                    <a asp-action="Index" class="btn btn-outline-secondary px-4">
+                        Cancelar
+                    </a>
+                </div>
+            </form>
+
+        </div>
+    </div>
+
+</div>

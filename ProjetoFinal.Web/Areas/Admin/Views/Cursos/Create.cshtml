@@ -1,4 +1,4 @@
-﻿@model ProjetoFinal.Domain.Entities.Curso
+﻿@model ProjetoFinal.Application.DTOs.CursoCreateDto
 
 @{
     ViewData["Title"] = "Novo Curso";
@@ -27,14 +27,14 @@
                 <!-- Nome -->
                 <div class="mb-3">
                     <label asp-for="Nome" class="form-label fw-semibold">Nome</label>
-                    <input asp-for="Nome" class="form-control rounded-3" />
+                    <input asp-for="Nome" class="form-control rounded-3" maxlength="30" />
                     <span asp-validation-for="Nome" class="text-danger small"></span>
                 </div>
 
                 <!-- Descrição -->
                 <div class="mb-3">
                     <label asp-for="Descricao" class="form-label fw-semibold">Descrição</label>
-                    <textarea asp-for="Descricao" class="form-control rounded-3" rows="3"></textarea>
+                    <textarea asp-for="Descricao" class="form-control rounded-3" rows="3" maxlength="100"></textarea>
                     <span asp-validation-for="Descricao" class="text-danger small"></span>
                 </div>
 
@@ -59,20 +59,21 @@
                 <!-- Carga Horária -->
                 <div class="mb-3">
                     <label asp-for="CargaHoraria" class="form-label fw-semibold">Carga Horária (em horas)</label>
-                    <input asp-for="CargaHoraria" class="form-control rounded-3" min="10" />
+                    <input asp-for="CargaHoraria" type="number" class="form-control rounded-3" min="1" max="1000" maxlength="4" 
+                           oninput="javascript: if (this.value.length > this.maxLength) this.value = this.value.slice(0, this.maxLength); if (this.value > 1000) this.value = 1000;" />
                     <span asp-validation-for="CargaHoraria" class="text-danger small"></span>
                 </div>
 
                 <!-- Upload de imagem -->
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Imagem do Curso (upload)</label>
-                    <input type="file" name="ImagemUpload" class="form-control rounded-3" accept="image/*" />
+                    <input type="file" name="ImagemUpload" class="form-control rounded-3" accept=".jpg,.jpeg,.png" />
                 </div>
 
                 <!-- URL de imagem -->
                 <div class="mb-3">
                     <label asp-for="ImagemCapaUrl" class="form-label fw-semibold">Imagem do Curso (URL)</label>
-                    <input asp-for="ImagemCapaUrl" class="form-control rounded-3" placeholder="https://exemplo.com/imagem.jpg" />
+                    <input asp-for="ImagemCapaUrl" type="text" class="form-control rounded-3" placeholder="https://exemplo.com/imagem.jpg ou /uploads/..." />
                     <span asp-validation-for="ImagemCapaUrl" class="text-danger small"></span>
                 </div>
 
@@ -81,7 +82,7 @@
                     <button type="submit" class="btn btn-success">
                         <i class="bi bi-check-circle me-1"></i> Criar
                     </button>
-                    <a asp-action="Index" class="btn btn-outline-secondary ms-2">Cancelar</a>
+                    <a href="javascript:history.back()" class="btn btn-outline-secondary ms-2">Cancelar</a>
                 </div>
 
             </form>

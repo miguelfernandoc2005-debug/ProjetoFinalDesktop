@@ -1,4 +1,22 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+﻿// Função global para confirmação de exclusão estilizada
+async function confirmDelete(event, itemName) {
+    event.preventDefault();
+    const form = event.target;
 
-// Write your JavaScript code.
+    const result = await Swal.fire({
+        title: 'Tem certeza?',
+        text: `Deseja realmente excluir "${itemName}"? Esta ação não pode ser desfeita.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc3545',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sim, excluir!',
+        cancelButtonText: 'Cancelar',
+        background: '#fff',
+        borderRadius: '15px'
+    });
+
+    if (result.isConfirmed) {
+        form.submit();
+    }
+}

@@ -1,4 +1,4 @@
-﻿@model IEnumerable<ProjetoFinal.Domain.Entities.Curso>
+﻿@model IEnumerable<ProjetoFinal.Application.DTOs.CursoDto>
 
 @{
     ViewData["Title"] = "Cursos";
@@ -33,13 +33,14 @@
             <tr>
                 <td>@curso.Nome</td>
                 <td>@curso.Descricao</td>
-                <td>@curso.Materia?.Nome</td>
-                <td>@curso.TipoCurso?.Nome</td>
+                <td>@curso.NomeMateria</td>
+                <td>@curso.NomeTipoCurso</td>
 
                 <td>
 
+
                     <!-- Botão Detalhes (verde) -->
-                    <a asp-action="Details"
+                    <a asp-area="Admin" asp-controller="Cursos" asp-action="Details"
                        asp-route-id="@curso.Id"
                        class="btn btn-sm btn-action-details me-1"
                        title="Detalhes">
@@ -47,7 +48,7 @@
                     </a>
 
                     <!-- Botão Editar (amarelo) -->
-                    <a asp-action="Edit"
+                    <a asp-area="Admin" asp-controller="Cursos" asp-action="Edit"
                        asp-route-id="@curso.Id"
                        class="btn btn-sm btn-action-edit me-1"
                        title="Editar">
@@ -55,7 +56,7 @@
                     </a>
 
                     <!-- Botão Excluir (vermelho) -->
-                    <a asp-action="Delete"
+                    <a asp-area="Admin" asp-controller="Cursos" asp-action="Delete"
                        asp-route-id="@curso.Id"
                        class="btn btn-sm btn-action-delete"
                        title="Excluir">

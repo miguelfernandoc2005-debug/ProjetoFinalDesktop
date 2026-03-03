@@ -1,59 +1,168 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
-using ProjetoFinal.Web.Models;          // DTOs/ViewModels para Cursos
-using ProjetoFinal.Web.Services;        // IApiClient para consumir API de Cursos
+using ProjetoFinal.Web.Models;
+using ProjetoFinal.Application.Services;
+using ProjetoFinal.Application.Filters;
+using ProjetoFinal.Application.DTOs;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using System.Net.Http.Json;
 
 namespace ProjetoFinal.Web.Controllers;
 
-public class HomeController(IApiClient api, ILogger<HomeController> log) : Controller
+public class HomeController : Controller
 {
-    private readonly IApiClient _api = api;
-    private readonly ILogger<HomeController> _log = log;
+    private readonly ICursoApiClient _cursoApi;
+    private readonly IMateriaApiClient _materiaApi;
+    private readonly ITipoDeCursosApiClient _tipoCursoApi;
+    private readonly HttpClient _http;
+    private readonly ILogger<HomeController> _log;
 
-    // Monta o ViewModel da p·gina de cursos, normalizando paginaÁ„o e preenchendo listas auxiliares
-    private async Task<CursoPageVm> BuildVm(CursoFilterVm filter, CancellationToken ct)
+    public HomeController(
+        ICursoApiClient cursoApi,
+        IMateriaApiClient materiaApi,
+        ITipoDeCursosApiClient tipoCursoApi,
+        HttpClient http,
+        ILogger<HomeController> log)
     {
-        if (filter.Page < 1) filter.Page = 1;
-        if (filter.PageSize < 1 || filter.PageSize > 48) filter.PageSize = 12;
+        _cursoApi = cursoApi;
+        _materiaApi = materiaApi;
+        _tipoCursoApi = tipoCursoApi;
+        _http = http;
+        _log = log;
+    }
+
+    private async Task<CursoPageVm> BuildVm(CursoFilterVm filterVm, CancellationToken ct)
+    {
+        if (filterVm.Page < 1) filterVm.Page = 1;
+        if (filterVm.PageSize < 1 || filterVm.PageSize > 48) filterVm.PageSize = 12;
+
+        var filter = new CursoFilter
+        {
+            IdMateria = filterVm.IdMateria,
+            IdTipoCurso = filterVm.IdTipoCurso,
+            Q = filterVm.Q,
+            SortBy = filterVm.SortBy,
+            Desc = filterVm.Desc,
+            Page = filterVm.Page,
+            PageSize = filterVm.PageSize
+        };
+
+        var materias = await _materiaApi.GetAllAsync(ct);
+        var tipos = await _tipoCursoApi.GetAllAsync(ct);
 
         return new CursoPageVm
         {
-            Filter = filter,
-            Materias = await _api.GetMateriasAsync(ct),
-            TiposCurso = await _api.GetTiposCursoAsync(ct),
-            PageResult = await _api.SearchCursosAsync(filter, ct)
+            Filter = filterVm,
+            Materias = materias?.Select(m => (m.Id, m.Nome)).ToList() ?? new List<(int, string)>(),
+            TiposCurso = tipos?.Select(t => (t.Id, t.Nome)).ToList() ?? new List<(int, string)>(),
+            PageResult = await _cursoApi.SearchAsync(filter, ct)
         };
     }
 
-
-    // P·gina principal: responde a "/" e "/Home/Index"
     [HttpGet]
     public async Task<IActionResult> Index([FromQuery] CursoFilterVm filter, string? section, CancellationToken ct)
     {
         var vm = await BuildVm(filter, ct);
 
-        // ? Aqui vocÍ chama o mesmo mÈtodo, mas sem filtro
-        vm.Destaques = (await _api.SearchCursosAsync(
-            new CursoFilterVm { Page = 1, PageSize = 9999 }, ct
-        )).Items;
+        var destaquesResult = await _cursoApi.SearchAsync(new CursoFilter { Page = 1, PageSize = 100 }, ct);
+        vm.Destaques = destaquesResult?.Items ?? Array.Empty<CursoDto>();
 
         ViewBag.Section = section;
         return View(vm);
     }
 
+    // ================================= AUTH VIA API =================================
 
-    // Compatibilidade: /Home/Cursos -> Index em #cursos
+    [HttpGet]
+    public IActionResult Login(string? returnUrl = null) => View(new LoginVm { ReturnUrl = returnUrl });
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Login(LoginVm model)
+    {
+        if (!ModelState.IsValid) return View(model);
+
+        try
+        {
+            // Pega a URL da API do Program.cs via config seria o ideal, mas vamos usar a base address configurada no HttpClient injetado.
+            // No Program.cs configuramos o BaseAddress para as outras APIs, ent√£o usaremos o mesmo prefixo.
+            var loginDto = new LoginDto(model.Email, model.Password);
+            
+            // Note: _http.BaseAddress j√° deve estar configurado no Program.cs
+            var response = await _http.PostAsJsonAsync("api/auth/login", loginDto);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                ModelState.AddModelError("", "Credenciais inv√°lidas ou erro na API.");
+                return View(model);
+            }
+
+            var loginResult = await response.Content.ReadFromJsonAsync<LoginApiResponse>();
+            if (loginResult == null)
+            {
+                ModelState.AddModelError("", "Falha ao processar resposta da API.");
+                return View(model);
+            }
+
+            // Cria os Claims baseados na resposta da API (Roles inclusas)
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.Name, loginResult.User),
+                new Claim(ClaimTypes.Email, loginResult.User)
+            };
+
+            foreach (var role in loginResult.Roles)
+            {
+                claims.Add(new Claim(ClaimTypes.Role, role));
+            }
+
+            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            var principal = new ClaimsPrincipal(identity);
+
+            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, new AuthenticationProperties
+            {
+                IsPersistent = model.RememberMe
+            });
+
+            if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
+                return Redirect(model.ReturnUrl);
+
+            return RedirectToAction("Index");
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Erro no login");
+            ModelState.AddModelError("", "Erro de conex√£o com o servidor de autentica√ß√£o.");
+            return View(model);
+        }
+    }
+
+    [HttpPost]
+    [Authorize]
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return RedirectToAction("Index");
+    }
+
+    [HttpGet]
+    public IActionResult AccessDenied() => View();
+
+    // DTO auxiliar para ler a resposta da API
+    public record LoginApiResponse(string Message, string User, string[] Roles);
+
+    // =================================================================================
+
     [HttpGet]
     public Task<IActionResult> Cursos([FromQuery] CursoFilterVm filter, CancellationToken ct)
         => Index(filter, "cursos", ct);
 
-    // Compatibilidade: /Home/Materias -> Index em #materias
     [HttpGet]
     public Task<IActionResult> Materias(CancellationToken ct)
         => Index(new CursoFilterVm(), "materias", ct);
 
-    // Compatibilidade: /Home/TiposCurso -> Index em #tiposCurso
     [HttpGet]
     public Task<IActionResult> TiposCurso(CancellationToken ct)
         => Index(new CursoFilterVm(), "tiposCurso", ct);

@@ -1,4 +1,4 @@
-﻿@model ProjetoFinal.Domain.Entities.TipoCurso
+﻿@model ProjetoFinal.Application.DTOs.TipoCursoCreateDto
 
 @{
     ViewData["Title"] = "Novo Tipo de Curso";
@@ -29,7 +29,7 @@
                 <div class="mb-3">
                     <label asp-for="Nome" class="form-label fw-semibold">Nome</label>
                     <input asp-for="Nome" class="form-control rounded-3"
-                           placeholder="Ex: Técnico, Livre, Pós-graduação" />
+                           placeholder="Ex: Técnico, Livre, Pós-graduação" maxlength="15" />
                     <span asp-validation-for="Nome" class="text-danger small"></span>
                 </div>
 
@@ -37,7 +37,7 @@
                 <div class="mb-3">
                     <label asp-for="Descricao" class="form-label fw-semibold">Descrição</label>
                     <textarea asp-for="Descricao" class="form-control rounded-3" rows="4"
-                              placeholder="Breve descrição do tipo de curso..."></textarea>
+                              placeholder="Breve descrição do tipo de curso..." maxlength="30"></textarea>
                     <span asp-validation-for="Descricao" class="text-danger small"></span>
                 </div>
 

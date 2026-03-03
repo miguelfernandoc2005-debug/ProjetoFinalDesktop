@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using ProjetoFinal.Domain.Entities;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Authorization;
+using ProjetoFinal.Application.Services;
+using ProjetoFinal.Infrastructure.Services;
 
 namespace ProjetoFinal.Web.Areas.Admin.Controllers
 {
@@ -11,99 +13,149 @@ namespace ProjetoFinal.Web.Areas.Admin.Controllers
     [Authorize(Policy = "AdminOnly")]
     public class CursosController : Controller
     {
-        private readonly AppDbContext _context;
+        private readonly ICursoApiClient _api;
+        private readonly IMateriaApiClient _materiaApi;
+        private readonly ITipoDeCursosApiClient _tipoCursoApi;
+        private readonly IWebHostEnvironment _env;
 
-        public CursosController(AppDbContext context)
+        public CursosController(ICursoApiClient api, IMateriaApiClient materiaApi, ITipoDeCursosApiClient tipoCursoApi, IWebHostEnvironment env)
         {
-            _context = context;
+            _api = api;
+            _materiaApi = materiaApi;
+            _tipoCursoApi = tipoCursoApi;
+            _env = env;
         }
 
         // 🔹 LISTAGEM
         public async Task<IActionResult> Index()
         {
-            var cursos = await _context.Cursos
-                .Include(c => c.Materia)
-                .Include(c => c.TipoCurso)
-                .ToListAsync();
-
-            return View(cursos);
+            var filter = new ProjetoFinal.Application.Filters.CursoFilter { PageSize = 1000 };
+            var result = await _api.SearchAsync(filter);
+            return View(result?.Items ?? new List<ProjetoFinal.Application.DTOs.CursoDto>());
         }
 
         // 🔹 DETALHES
         public async Task<IActionResult> Details(int id)
         {
-            var curso = await _context.Cursos
-                .Include(c => c.Materia)
-                .Include(c => c.TipoCurso)
-                .FirstOrDefaultAsync(c => c.Id == id);
-
+            var curso = await _api.GetByIdAsync(id);
             if (curso == null) return NotFound();
             return View(curso);
         }
 
         // 🔹 CRIAÇÃO
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
-            ViewBag.Materias = new SelectList(_context.Materias, "Id", "Nome");
-            ViewBag.TiposCurso = new SelectList(_context.TiposCurso, "Id", "Nome");
+            var materias = await _materiaApi.GetAllAsync();
+            var tipos = await _tipoCursoApi.GetAllAsync();
+            ViewBag.Materias = new SelectList(materias, "Id", "Nome");
+            ViewBag.TiposCurso = new SelectList(tipos, "Id", "Nome");
             return View();
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Curso curso)
+        [DisableRequestSizeLimit]
+        public async Task<IActionResult> Create(ProjetoFinal.Application.DTOs.CursoCreateDto dto, IFormFile? imagemUpload)
         {
             if (!ModelState.IsValid)
             {
-                ViewBag.Materias = _context.Materias.ToList();
-                ViewBag.TiposCurso = _context.TiposCurso.ToList();
-                return View(curso);
+                var materias = await _materiaApi.GetAllAsync();
+                var tipos = await _tipoCursoApi.GetAllAsync();
+                ViewBag.Materias = new SelectList(materias, "Id", "Nome");
+                ViewBag.TiposCurso = new SelectList(tipos, "Id", "Nome");
+                return View(dto);
             }
 
-            // Aqui ImagemCapaUrl já vem preenchida da view (campo URL)
-            _context.Add(curso);
-            await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                if (imagemUpload != null && imagemUpload.Length > 0)
+                {
+                    dto = dto with { ImagemCapaUrl = await SalvarImagemAsync(imagemUpload) };
+                }
+
+                await _api.CreateAsync(dto);
+                TempData["Success"] = "Curso criado com sucesso!";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Erro ao criar curso: " + ex.Message;
+                var materias = await _materiaApi.GetAllAsync();
+                var tipos = await _tipoCursoApi.GetAllAsync();
+                ViewBag.Materias = new SelectList(materias, "Id", "Nome");
+                ViewBag.TiposCurso = new SelectList(tipos, "Id", "Nome");
+                return View(dto);
+            }
         }
 
         // 🔹 EDIÇÃO
         public async Task<IActionResult> Edit(int id)
         {
-            var curso = await _context.Cursos.FindAsync(id);
+            var curso = await _api.GetByIdAsync(id);
             if (curso == null) return NotFound();
 
-            ViewBag.Materias = new SelectList(_context.Materias, "Id", "Nome", curso.IdMateria);
-            ViewBag.TiposCurso = new SelectList(_context.TiposCurso, "Id", "Nome", curso.IdTipoCurso);
-            return View(curso);
+            var materias = await _materiaApi.GetAllAsync();
+            var tipos = await _tipoCursoApi.GetAllAsync();
+
+            ViewBag.Materias = new SelectList(materias, "Id", "Nome", curso.IdMateria);
+            ViewBag.TiposCurso = new SelectList(tipos, "Id", "Nome", curso.IdTipoCurso);
+            
+            // Mapeia para UpdateDto
+            var updateDto = new ProjetoFinal.Application.DTOs.CursoUpdateDto 
+            (
+                Id: curso.Id, 
+                Nome: curso.Nome, 
+                Descricao: curso.Descricao, 
+                ImagemCapaUrl: curso.ImagemCapaUrl,
+                CargaHoraria: curso.CargaHoraria,
+                IdMateria: curso.IdMateria ?? 0,
+                IdTipoCurso: curso.IdTipoCurso ?? 0
+            );
+            return View(updateDto);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, Curso curso)
+        [DisableRequestSizeLimit]
+        public async Task<IActionResult> Edit(int id, ProjetoFinal.Application.DTOs.CursoUpdateDto dto, IFormFile? imagemUpload)
         {
-            if (id != curso.Id) return NotFound();
+            if (id != dto.Id) return NotFound();
 
             if (!ModelState.IsValid)
             {
-                ViewBag.Materias = _context.Materias.ToList();
-                ViewBag.TiposCurso = _context.TiposCurso.ToList();
-                return View(curso);
+                var materias = await _materiaApi.GetAllAsync();
+                var tipos = await _tipoCursoApi.GetAllAsync();
+                ViewBag.Materias = new SelectList(materias, "Id", "Nome");
+                ViewBag.TiposCurso = new SelectList(tipos, "Id", "Nome");
+                return View(dto);
             }
 
-            // ImagemCapaUrl também já vem preenchida da view
-            _context.Update(curso);
-            await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                if (imagemUpload != null && imagemUpload.Length > 0)
+                {
+                    dto = dto with { ImagemCapaUrl = await SalvarImagemAsync(imagemUpload) };
+                }
+
+                await _api.UpdateAsync(dto);
+                TempData["Success"] = "Curso atualizado com sucesso!";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Erro ao atualizar curso: " + ex.Message;
+                var materias = await _materiaApi.GetAllAsync();
+                var tipos = await _tipoCursoApi.GetAllAsync();
+                ViewBag.Materias = new SelectList(materias, "Id", "Nome");
+                ViewBag.TiposCurso = new SelectList(tipos, "Id", "Nome");
+                return View(dto);
+            }
         }
 
         // 🔹 EXCLUSÃO
         public async Task<IActionResult> Delete(int id)
         {
-            var curso = await _context.Cursos
-                .Include(c => c.Materia)
-                .Include(c => c.TipoCurso)
-                .FirstOrDefaultAsync(c => c.Id == id);
-
+            var curso = await _api.GetByIdAsync(id);
             if (curso == null) return NotFound();
             return View(curso);
         }
@@ -112,12 +164,39 @@ namespace ProjetoFinal.Web.Areas.Admin.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var curso = await _context.Cursos.FindAsync(id);
-            if (curso == null) return NotFound();
-
-            _context.Cursos.Remove(curso);
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _api.DeleteAsync(id);
+                TempData["Success"] = "Curso excluído com sucesso!";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Erro ao excluir curso: " + ex.Message;
+            }
             return RedirectToAction(nameof(Index));
+        }
+
+        private async Task<string> SalvarImagemAsync(IFormFile arquivo)
+        {
+            var ext = Path.GetExtension(arquivo.FileName).ToLower();
+            if (ext == ".webp")
+            {
+                throw new Exception("O formato WebP não é permitido. Por favor, use JPG ou PNG.");
+            }
+
+            var fileName = Guid.NewGuid().ToString() + ext;
+            var uploadPath = Path.Combine(_env.WebRootPath, "uploads", "cursos");
+            
+            if (!Directory.Exists(uploadPath))
+                Directory.CreateDirectory(uploadPath);
+
+            var filePath = Path.Combine(uploadPath, fileName);
+            using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await arquivo.CopyToAsync(stream);
+            }
+
+            return $"/uploads/cursos/{fileName}";
         }
     }
 }

@@ -12,7 +12,7 @@ using ProjetoFinal.Infrastructure.Services;
 
 namespace ProjetoFinal.Infrastructure
 {
-    public static class DependencyInjection
+    public static class DependencyInjectionExtensions
     {
         public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
         {
@@ -24,7 +24,7 @@ namespace ProjetoFinal.Infrastructure
             services.AddDbContext<AppDbContext>(opt =>
                 opt.UseSqlServer(conn));
 
-            // Identity
+            // Identity (Configuração leve para API)
             services
                 .AddIdentityCore<ApplicationUser>(o =>
                 {
@@ -36,6 +36,9 @@ namespace ProjetoFinal.Infrastructure
                 })
                 .AddRoles<IdentityRole<Guid>>()
                 .AddEntityFrameworkStores<AppDbContext>();
+
+            services.AddHttpContextAccessor();
+
 
             // Repositórios (Infra → Application Abstractions)
             services.AddScoped<ICursoRepository, EfCursoRepository>();

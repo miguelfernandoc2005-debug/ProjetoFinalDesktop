@@ -1,10 +1,11 @@
-﻿@model ProjetoFinal.Domain.Entities.Materia
+﻿@model ProjetoFinal.Application.DTOs.MateriaDto
 
 @{
-    ViewData["Title"] = "Excluir Matéria";
+    ViewData["Title"] = "Detalhes da Matéria";
 }
 
 <link href="~/css/EditGlobal.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <!-- Quadrados decorativos grandes -->
 <div class="bg-square big sq1"></div>
@@ -15,41 +16,58 @@
 
 <div class="form-wrapper">
 
+    <a href="javascript:history.back()" class="btn btn-outline-secondary mb-3">
+        <i class="bi bi-arrow-left"></i> Voltar
+    </a>
+
     <h2 class="mb-4 fw-bold text-center" style="font-family: 'Montserrat', sans-serif;">
-        Detalhes
+        Detalhes da Matéria
     </h2>
 
     <div class="form-card shadow-sm border-0 rounded-4">
         <div class="card-body p-4">
 
-            <!-- Informações da Matéria (sem fundo amarelo) -->
-            <div class="rounded-4 shadow-sm mb-4 p-3"
+            <!-- Informações da Matéria -->
+            <div class="rounded-4 shadow-sm mb-4 p-4"
                  style="background: rgba(255,255,255,0.55); backdrop-filter: blur(6px); border: 1px solid rgba(0,0,0,0.08);">
 
-                <h5 class="fw-bold mb-3">Informações da Matéria</h5>
+                <h4 class="fw-bold mb-3">@Model.Nome</h4>
 
-                <!-- Nome -->
-                <p class="mb-2">
-                    <strong>Nome:</strong> @Model.Nome
-                </p>
+                <hr />
 
-                <!-- Cursos relacionados (lógica correta do Details) -->
-                <h6 class="fw-semibold mt-3">Cursos relacionados:</h6>
+                <!-- Cursos relacionados -->
+                <h6 class="fw-semibold mt-4 mb-3">Cursos relacionados:</h6>
 
-                <ul class="list-group list-group-flush mb-3">
-
-                    @foreach (var curso in Model.Cursos ?? Enumerable.Empty<ProjetoFinal.Domain.Entities.Curso>())
+                <div class="list-group list-group-flush rounded-3">
+                    @if (ViewBag.Cursos != null && ((IEnumerable<ProjetoFinal.Application.DTOs.CursoDto>)ViewBag.Cursos).Any())
                     {
-                        <li class="list-group-item">@curso.Nome</li>
+                        @foreach (var curso in (IEnumerable<ProjetoFinal.Application.DTOs.CursoDto>)ViewBag.Cursos)
+                        {
+                            <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center bg-transparent border-0 border-bottom p-0">
+                                <a asp-controller="Cursos" asp-action="Details" asp-route-id="@curso.Id" class="flex-grow-1 p-3 text-decoration-none text-dark fw-semibold">
+                                    @curso.Nome <span class="badge bg-danger rounded-pill ms-2">@curso.NomeTipoCurso</span>
+                                </a>
+                                <form asp-controller="Cursos" asp-action="Delete" asp-route-id="@curso.Id" method="post" onsubmit="confirmDelete(event, '@curso.Nome');" class="pe-3">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger border-0 rounded-circle" title="Excluir Curso">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        }
                     }
-
-                    @if (Model.Cursos == null || !Model.Cursos.Any())
+                    else
                     {
-                        <li class="list-group-item text-muted fst-italic">
-                            Nenhum curso associado.
-                        </li>
+                        <div class="list-group-item text-muted fst-italic bg-transparent">
+                            Nenhum curso associado a esta matéria.
+                        </div>
                     }
-                </ul>
+                </div>
+            </div>
+
+            <div class="mt-4 d-flex justify-content-end">
+                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-dark px-4">
+                    <i class="bi bi-pencil me-1"></i> Editar
+                </a>
             </div>
 
         </div>

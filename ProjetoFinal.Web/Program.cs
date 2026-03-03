@@ -1,21 +1,20 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using ProjetoFinal.Infrastructure.Persistence;      // AppDbContext
-using ProjetoFinal.Infrastructure.Entities;       // ApplicationUser
-using ProjetoFinal.Web.Areas.Admin.Services;       // DashboardService
-using ProjetoFinal.Web.Services;                    // IApiClient / ApiClient
+using ProjetoFinal.Infrastructure.Persistence;
+using ProjetoFinal.Infrastructure.Entities;
+using ProjetoFinal.Infrastructure.Services;
+using ProjetoFinal.Application.Services;
+using ProjetoFinal.Web.Areas.Admin.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // -----------------------------------------------------------
-// 1. Serviços MVC + cache
+// 1. Servicos MVC + cache
 // -----------------------------------------------------------
-
 builder.Services.AddControllersWithViews();
 builder.Services.AddMemoryCache();
 
-// JSON case-insensitive e ignora comentários
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.PropertyNameCaseInsensitive = true;
@@ -25,64 +24,65 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 // -----------------------------------------------------------
 // 2. DbContext (EF Core)
 // -----------------------------------------------------------
-
 var conn = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection não configurada.");
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection nao configurada.");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(conn));
+    options.UseNpgsql(conn));
 
 // -----------------------------------------------------------
-// 3. Identity
+// 3. AutenticaÃ§Ã£o via Cookies (Simples, para consumir API)
 // -----------------------------------------------------------
-
-builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
-{
-    options.SignIn.RequireConfirmedAccount = false;
-})
-.AddEntityFrameworkStores<AppDbContext>()
-.AddDefaultTokenProviders();
+builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Home/Login";
+        options.LogoutPath = "/Home/Logout";
+        options.AccessDeniedPath = "/Home/AccessDenied";
+        options.Cookie.Name = "KasperAuth";
+        options.ExpireTimeSpan = TimeSpan.FromHours(2);
+    });
 
 // -----------------------------------------------------------
-// 4. Políticas de Autorização
+// 4. Politicas de Autorizacao
 // -----------------------------------------------------------
-
 builder.Services.AddAuthorization(options =>
 {
-    // Apenas Admin pode acessar Dashboard
     options.AddPolicy("AdminOnly", policy =>
         policy.RequireRole("Admin"));
 
-    // Admin ou Docente podem acessar Gestão
     options.AddPolicy("ManagerOrAdmin", policy =>
         policy.RequireRole("Admin", "Docente"));
 });
 
 // -----------------------------------------------------------
-// 5. Serviços do projeto
+// 5. Servicos do projeto (Centralizados na API)
 // -----------------------------------------------------------
 
 // Dashboard
 builder.Services.AddScoped<DashboardService>();
 
-// API Client (para consumir a API local)
-builder.Services.AddHttpClient<IApiClient, ApiClient>(client =>
+// Registro do HttpClient para falar com a API
+var apiUrl = builder.Configuration["ApiBaseUrl"] 
+    ?? throw new InvalidOperationException("ApiBaseUrl nao configurada.");
+
+builder.Services.AddHttpClient(Microsoft.Extensions.Options.Options.DefaultName, client => 
 {
-    var baseUrl = builder.Configuration["ApiBaseUrl"]
-        ?? throw new InvalidOperationException("ApiBaseUrl não configurada.");
-    client.BaseAddress = new Uri(baseUrl);
+    client.BaseAddress = new Uri(apiUrl);
 });
+builder.Services.AddHttpClient<ICursoApiClient, CursoApiClient>(client => client.BaseAddress = new Uri(apiUrl));
+builder.Services.AddHttpClient<IMateriaApiClient, MateriaApiClient>(client => client.BaseAddress = new Uri(apiUrl));
+builder.Services.AddHttpClient<ITipoDeCursosApiClient, TipoDeCursosApiClient>(client => client.BaseAddress = new Uri(apiUrl));
+
 
 // -----------------------------------------------------------
-// 6. Construção do app
+// 6. Construcao do app
 // -----------------------------------------------------------
-
 var app = builder.Build();
 
 // -----------------------------------------------------------
 // 7. Middleware / pipeline HTTP
 // -----------------------------------------------------------
-
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -93,27 +93,21 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 
-// Autenticação e autorização
 app.UseAuthentication();
 app.UseAuthorization();
 
 // -----------------------------------------------------------
 // 8. Rotas
 // -----------------------------------------------------------
-
-// Rotas de áreas (Admin)
 app.MapControllerRoute(
     name: "areas",
     pattern: "{area:exists}/{controller=Home}/{action=Index}/{id?}");
 
-
-// Rota padrão
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 // -----------------------------------------------------------
-// 9. Execução
+// 9. Execucao
 // -----------------------------------------------------------
-
 app.Run();

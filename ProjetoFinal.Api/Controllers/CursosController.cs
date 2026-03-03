@@ -56,6 +56,7 @@ namespace ProjetoFinal.Api.Controllers
         }
 
         [HttpPost]
+        [DisableRequestSizeLimit]
         public async Task<ActionResult<CursoDto>> Create([FromBody] CursoCreateDto dto, CancellationToken ct)
         {
             var curso = new Curso
@@ -88,6 +89,7 @@ namespace ProjetoFinal.Api.Controllers
         }
 
         [HttpPut("{id:int}")]
+        [DisableRequestSizeLimit]
         public async Task<IActionResult> Update(int id, [FromBody] CursoUpdateDto dto, CancellationToken ct)
         {
             if (id != dto.Id) return BadRequest("Id da rota e do corpo não conferem.");

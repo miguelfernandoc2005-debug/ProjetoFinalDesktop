@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ProjetoFinal.Domain.Entities;
 using ProjetoFinal.Infrastructure.Persistence;
+using ProjetoFinal.Application.Services;
 
 namespace ProjetoFinal.Web.Areas.Admin.Controllers
 {
@@ -10,73 +11,117 @@ namespace ProjetoFinal.Web.Areas.Admin.Controllers
     [Authorize(Policy = "AdminOnly")]
     public class TiposDeCursosController : Controller
     {
-        private readonly AppDbContext _context;
+        private readonly ITipoDeCursosApiClient _api;
+        private readonly ICursoApiClient _cursoApi;
 
-        public TiposDeCursosController(AppDbContext context)
+        public TiposDeCursosController(ITipoDeCursosApiClient api, ICursoApiClient cursoApi)
         {
-            _context = context;
+            _api = api;
+            _cursoApi = cursoApi;
         }
 
         // GET: Admin/TiposDeCursos
         public async Task<IActionResult> Index()
         {
-            var tipos = await _context.TiposCurso.ToListAsync();
+            var tipos = await _api.GetAllAsync();
             return View(tipos);
         }
 
-        // GET: Admin/TiposDeCursos/Create
-        public IActionResult Create()
+        // GET: Admin/TiposDeCursos/Details/5
+        public async Task<IActionResult> Details(int id)
         {
-            return View(); // ← procura Create.cshtml
+            var tipo = await _api.GetByIdAsync(id);
+            if (tipo == null) return NotFound();
+
+            // Buscar cursos vinculados
+            var filter = new ProjetoFinal.Application.Filters.CursoFilter { IdTipoCurso = id, PageSize = 100 };
+            var result = await _cursoApi.SearchAsync(filter);
+            ViewBag.Cursos = result?.Items ?? new List<ProjetoFinal.Application.DTOs.CursoDto>();
+
+            return View(tipo);
         }
+
+        // GET: Admin/TiposDeCursos/Create
+        public IActionResult Create() => View();
 
         // POST: Admin/TiposDeCursos/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(TipoCurso tipoCurso)
+        public async Task<IActionResult> Create(ProjetoFinal.Application.DTOs.TipoCursoCreateDto dto)
         {
-            if (!ModelState.IsValid)
-                return View(tipoCurso);
+            if (!ModelState.IsValid) return View(dto);
 
-            _context.Add(tipoCurso);
-            await _context.SaveChangesAsync();
-
-            TempData["Success"] = "Tipo de curso criado com sucesso!";
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                await _api.CreateAsync(dto);
+                TempData["Success"] = "Tipo de curso criado com sucesso!";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Erro ao criar tipo de curso: " + ex.Message;
+                return View(dto);
+            }
         }
 
         // GET: Admin/TiposDeCursos/Edit/5
-        public async Task<IActionResult> Edit(int? id)
+        public async Task<IActionResult> Edit(int id)
         {
-            if (id == null) return NotFound();
+            var tipo = await _api.GetByIdAsync(id);
+            if (tipo == null) return NotFound();
 
-            var tipoCurso = await _context.TiposCurso.FindAsync(id);
-            if (tipoCurso == null) return NotFound();
-
-            return View(tipoCurso); // ← procura Edit.cshtml
+            var updateDto = new ProjetoFinal.Application.DTOs.TipoCursoUpdateDto(tipo.Id, tipo.Nome, tipo.Descricao);
+            return View(updateDto);
         }
 
         // POST: Admin/TiposDeCursos/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, TipoCurso tipoCurso)
+        public async Task<IActionResult> Edit(int id, ProjetoFinal.Application.DTOs.TipoCursoUpdateDto dto)
         {
-            if (id != tipoCurso.Id) return NotFound();
-            if (!ModelState.IsValid) return View(tipoCurso);
+            if (id != dto.Id) return NotFound();
+            if (!ModelState.IsValid) return View(dto);
 
             try
             {
-                _context.Update(tipoCurso);
-                await _context.SaveChangesAsync();
+                await _api.UpdateAsync(dto);
+                TempData["Success"] = "Tipo de curso atualizado com sucesso!";
+                return RedirectToAction(nameof(Index));
             }
-            catch (DbUpdateConcurrencyException)
+            catch (Exception ex)
             {
-                if (!_context.TiposCurso.Any(t => t.Id == id))
-                    return NotFound();
-                throw;
+                TempData["Error"] = "Erro ao atualizar tipo de curso: " + ex.Message;
+                return View(dto);
             }
+        }
 
-            TempData["Success"] = "Tipo de curso atualizado com sucesso!";
+        // GET: Admin/TiposDeCursos/Delete/5
+        public async Task<IActionResult> Delete(int id)
+        {
+            var tipo = await _api.GetByIdAsync(id);
+            if (tipo == null) return NotFound();
+
+            return View(tipo);
+        }
+
+        // POST: Admin/TiposDeCursos/Delete/5
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(int id)
+        {
+            try
+            {
+                await _api.DeleteAsync(id);
+                TempData["Success"] = "Tipo de curso removido com sucesso!";
+            }
+            catch (Exception ex)
+            {
+                // Mensagem amigável para restrição de integridade
+                if (ex.Message.Contains("400")) 
+                    TempData["Error"] = "Não é possível apagar pois existem cursos vinculados a este tipo.";
+                else
+                    TempData["Error"] = "Erro ao remover tipo de curso: " + ex.Message;
+            }
             return RedirectToAction(nameof(Index));
         }
     }

@@ -18,7 +18,14 @@ html {
 }
 
 body {
-  margin-bottom: 60px;
+    padding-top: 155px;
+    margin-bottom: 60px;
+}
+
+@media (max-width: 991px) {
+    body {
+        padding-top: 90px;
+    }
 }
 
 .form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {

@@ -1,45 +1,99 @@
-using ProjetoFinal.Infrastructure;
-using ProjetoFinal.Infrastructure.Persistence.Seed;
+ï»¿using ProjetoFinal.Infrastructure;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.AspNetCore.StaticFiles;
+using System.IO;
 
-var builder = WebApplication.CreateBuilder(args);
-
-// Infra (DbContext + Identity + Repos/Services)
-builder.Services.AddInfrastructure(builder.Configuration);
-
-// Controllers + Swagger
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-
-// CORS por configuração (dev: localhost do Web MVC)
-var allowed = builder.Configuration
-    .GetSection("Cors:AllowedOrigins")
-    .Get<string[]>()
-    ?? new[] { "https://localhost:5083", "http://localhost:5083" };
-
-builder.Services.AddCors(o =>
-    o.AddPolicy("Default", p => p.WithOrigins(allowed)
-                                 .AllowAnyHeader()
-                                 .AllowAnyMethod()));
-
-// Constrói o app (pipeline HTTP + container DI final).
-var app = builder.Build();
-
-app.UseCors("Default");
-
-// Ativa Swagger somente em Desenvolvimento (evita expor em produção).
-if (app.Environment.IsDevelopment())
+namespace ProjetoFinal.API
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    public class Program
+    {
+        public static void Main(string[] args)
+        {
+            var builder = WebApplication.CreateBuilder(args);
+
+            // ConfiguraÃ§Ã£o de limites para permitir imagens grandes (Base64 do Desktop)
+            builder.WebHost.ConfigureKestrel(serverOptions =>
+            {
+                serverOptions.Limits.MaxRequestBodySize = 100 * 1024 * 1024; // 100MB
+            });
+
+            builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+            {
+                options.MultipartBodyLengthLimit = 100 * 1024 * 1024; // 100MB
+            });
+
+            // Adiciona serviÃ§os da camada Infrastructure
+            builder.Services.AddInfrastructure(builder.Configuration);
+
+            // Controllers com limite de JSON aumentado
+            builder.Services.AddControllers()
+                .AddJsonOptions(options =>
+                {
+                    options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
+                    // Em .NET Core, o limite de profundidade de JSON ou tamanho de string 
+                    // raramente Ã© o problema, mas o corpo da requisiÃ§Ã£o sim.
+                });
+
+            // Swagger
+            builder.Services.AddEndpointsApiExplorer();
+            builder.Services.AddSwaggerGen();
+
+            // CORS
+            builder.Services.AddCors(opt =>
+            {
+                opt.AddPolicy("AllowAll", p =>
+                    p.AllowAnyOrigin()
+                     .AllowAnyMethod()
+                     .AllowAnyHeader());
+            });
+
+            var app = builder.Build();
+
+            if (app.Environment.IsDevelopment())
+            {
+                app.UseSwagger();
+                app.UseSwaggerUI();
+            }
+
+            // Sem redirecionamento para HTTPS (local)
+            // app.UseHttpsRedirection();
+
+            app.UseCors("AllowAll");
+            
+            // CentralizaÃ§Ã£o de Imagens: Deve vir ANTES da autorizaÃ§Ã£o para garantir acesso pÃºblico
+            string root = app.Environment.ContentRootPath;
+            string webRoot = "";
+            var dir = new DirectoryInfo(root);
+            while (dir != null && string.IsNullOrEmpty(webRoot))
+            {
+                var target = Path.Combine(dir.FullName, "ProjetoFinal.Web", "wwwroot");
+                if (Directory.Exists(target)) webRoot = target;
+                dir = dir.Parent;
+            }
+
+            if (!string.IsNullOrEmpty(webRoot))
+            {
+                var provider = new FileExtensionContentTypeProvider();
+                provider.Mappings[".webp"] = "image/webp";
+                app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(webRoot), RequestPath = "", ContentTypeProvider = provider });
+            }
+
+            app.UseAuthorization();
+
+            // Controllers
+            app.MapControllers();
+
+            // Rota raiz para evitar 404
+            // Endpoint de health-check atualizado com a sua porta correta
+            app.MapGet("/", () => Results.Ok(new
+            {
+                name = "ProjetoFinal.Api",
+                status = "ok",
+                urls = app.Urls
+            }));
+
+
+            app.Run();
+        }
+    }
 }
-
-// Health na raiz
-app.MapGet("/", () => Results.Ok(new { name = "ProjetoFinal.Api", status = "ok" })); // Endpoint simples de health-check (200 OK).
-
-app.MapControllers();                                             // Mapeia controllers baseados em atributos (rotas da API).
-
-// Migrate + Seed
-await DatabaseSeeder.EnsureSeededAsync(app.Services);             // Aplica migrações e faz seed de dados iniciais (idempotente).
-
-app.Run();

@@ -1,4 +1,4 @@
-﻿@model ProjetoFinal.Domain.Entities.Curso
+﻿@model ProjetoFinal.Application.DTOs.CursoDto
 
 @{
     ViewData["Title"] = "Excluir Curso";
@@ -31,17 +31,17 @@
 
                 <dl class="row mb-0">
                     <dt class="col-sm-3 fw-semibold">Matéria</dt>
-                    <dd class="col-sm-9">@Model.Materia?.Nome</dd>
+                    <dd class="col-sm-9">@Model.NomeMateria</dd>
 
                     <dt class="col-sm-3 fw-semibold">Tipo de Curso</dt>
-                    <dd class="col-sm-9">@Model.TipoCurso?.Nome</dd>
+                    <dd class="col-sm-9">@Model.NomeTipoCurso</dd>
 
                     <dt class="col-sm-3 fw-semibold">Descrição</dt>
                     <dd class="col-sm-9">@Model.Descricao</dd>
                 </dl>
             </div>
 
-            <form asp-action="DeleteConfirmed" method="post">
+            <form asp-action="Delete" method="post">
                 <input type="hidden" asp-for="Id" />
 
                 <div class="d-flex justify-content-end mt-4">
